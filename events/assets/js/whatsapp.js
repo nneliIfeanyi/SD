@@ -1,5 +1,5 @@
 import { GET, PUT, debounce, formatDate, showToast, confirmAction, renderTableMessage, renderTableSkeleton, withButtonLoading } from './api.js?v=5';
-import { whatsappChatUrl, validateWhatsappSettings } from './whatsapp-helpers.js?v=3';
+import { whatsappChatUrl, validateWhatsappSettings, fetchEventContacts, createContactsVCard } from './whatsapp-helpers.js?v=4';
 import { chooseDefaultEvent } from './event-helpers.js?v=1';
 
 const labels = { not_invited: 'Not invited', invited: 'Invited', joined: 'Joined' };
@@ -14,6 +14,7 @@ let settingsDirty = false;
 const modifiedRows = new Set();
 
 document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('exportContacts').addEventListener('click', exportContacts);
     document.getElementById('invitationEvent').addEventListener('change', async (event) => {
         const select = event.currentTarget;
         const nextEventId = select.value;
@@ -83,6 +84,38 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     loadEvents();
 });
+
+async function exportContacts(event) {
+    const select = document.getElementById('invitationEvent');
+    const eventId = select.value;
+    if (!eventId) {
+        showToast('Select an event before exporting contacts.', 'warning');
+        return;
+    }
+    const eventName = select.selectedOptions[0].textContent;
+    await withButtonLoading(event.currentTarget, async () => {
+        try {
+            const contacts = await fetchEventContacts(eventId, GET);
+            const result = createContactsVCard(eventName, contacts);
+            if (!result.count) {
+                showToast(result.skipped ? `No contacts exported. ${result.skipped} missing a name or valid phone number.` : 'No contacts to export for this event.', 'warning');
+                return;
+            }
+            const blob = new Blob([result.content], { type: 'text/vcard;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `${eventName.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').trim() || 'event'}-contacts.vcf`;
+            document.body.append(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showToast(`Exported ${result.count} contacts.${result.skipped ? ` Skipped ${result.skipped} missing a name or valid phone number.` : ''}`, result.skipped ? 'warning' : 'success');
+        } catch (error) {
+            showToast(error.message || 'Failed to export contacts', 'error');
+        }
+    }, 'Exporting...');
+}
 
 async function loadEvents() {
     const select = document.getElementById('invitationEvent');

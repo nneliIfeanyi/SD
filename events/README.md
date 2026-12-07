@@ -55,6 +55,12 @@ Staff must check consent and manually mark invitations and confirmed group
 membership; opening WhatsApp does not send a message or change the status.
 The list shows up to 15 registrations per page. Search and invitation-status
 filters cover the entire selected event; the status counts remain event-wide.
+Use Export VCF to download all contacts for the selected event, regardless of
+the current search or status filter. Contact names are prefixed with the event
+name, and local numbers starting with 0 use +234. Entries without a name or a
+valid phone number are skipped and reported. Import the downloaded VCF file
+using Android Contacts; importing does not update invitation statuses and
+re-importing may create duplicate contacts.
 
 Deploy the corresponding API changes and apply
 `database/whatsapp_invitations.sql` and `database/whatsapp_event_settings.sql`

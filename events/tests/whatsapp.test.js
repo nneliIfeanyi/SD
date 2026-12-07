@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { whatsappChatUrl, validateWhatsappSettings } from '../assets/js/whatsapp-helpers.js';
+import { whatsappChatUrl, validateWhatsappSettings, fetchEventContacts, createContactsVCard } from '../assets/js/whatsapp-helpers.js';
 import { chooseDefaultEvent } from '../assets/js/event-helpers.js';
 
 test('formats local and international numbers without changing the invite link', () => {
@@ -45,4 +45,48 @@ test('chooses the active event, then the nearest upcoming open event', () => {
     assert.equal(chooseDefaultEvent([later, active, upcoming], now), active);
     assert.equal(chooseDefaultEvent([later, upcoming], now), upcoming);
     assert.equal(chooseDefaultEvent([], now), null);
+});
+
+test('exports event-prefixed VCF contacts with normalized numbers and escaped names', () => {
+    const result = createContactsVCard('Event, 2026', [
+        { surname: 'Doe; Jr', first_name: 'Jane\nSmith', phone: '0801 234 5678' },
+        { surname: 'Long', first_name: 'é'.repeat(60), phone: '+44 7700 900123' },
+        { surname: 'Missing', phone: null },
+        { phone: '08012345678' }
+    ]);
+    assert.equal(result.count, 2);
+    assert.equal(result.skipped, 2);
+    const unfolded = result.content.replace(/\r\n /g, '');
+    assert.match(unfolded, /FN:Event\\, 2026 - Doe\\; Jr Jane\\nSmith\r\n/);
+    assert.match(unfolded, /TEL;TYPE=CELL:\+2348012345678\r\n/);
+    assert.match(unfolded, /TEL;TYPE=CELL:\+447700900123\r\n/);
+    assert.equal((unfolded.match(/BEGIN:VCARD\r\nVERSION:3\.0/g) || []).length, 2);
+    for (const line of result.content.split('\r\n')) {
+        assert.ok(Buffer.byteLength(line, 'utf8') <= 75);
+    }
+    assert.deepEqual(createContactsVCard('Event', []), { content: '', count: 0, skipped: 0 });
+});
+
+test('fetches all event pages without table filters and rejects incomplete exports', async () => {
+    const requests = [];
+    const get = async url => {
+        requests.push(url);
+        const page = Number(new URL(url, 'https://example.test').searchParams.get('page'));
+        return { data: [{ id: page }], meta: { page, pages: 2, total: 2 } };
+    };
+    assert.deepEqual(await fetchEventContacts('42', get), [{ id: 1 }, { id: 2 }]);
+    assert.deepEqual(requests, [
+        '/registration/whatsapp.php?event_id=42&page=1',
+        '/registration/whatsapp.php?event_id=42&page=2'
+    ]);
+    await assert.rejects(() => fetchEventContacts('42', async url => {
+        const page = Number(new URL(url, 'https://example.test').searchParams.get('page'));
+        return { data: [{ id: 1 }], meta: { page, pages: 2, total: 2 } };
+    }), /changed or could not be read/);
+    await assert.rejects(() => fetchEventContacts('42', async url => {
+        if (new URL(url, 'https://example.test').searchParams.get('page') === '1') {
+            return { data: [{ id: 1 }], meta: { page: 1, pages: 2, total: 2 } };
+        }
+        throw new Error('Network failed');
+    }), /Network failed/);
 });

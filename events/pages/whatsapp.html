@@ -83,6 +83,7 @@
                 <div class="card-header"><div class="row g-2">
                     <div class="col-md-6"><label class="visually-hidden" for="invitationSearch">Search registrations</label><input class="form-control form-control-sm" id="invitationSearch" placeholder="Search name, phone or registration number"></div>
                     <div class="col-md-3"><label class="visually-hidden" for="invitationFilter">Filter invitation status</label><select class="form-select form-select-sm" id="invitationFilter"><option value="">All invitation statuses</option><option value="not_invited">Not invited</option><option value="invited">Invited</option><option value="joined">Joined</option></select></div>
+                    <div class="col-md-3"><button class="btn btn-sm btn-outline-success" id="exportContacts" type="button"><i class="bi bi-download me-1" aria-hidden="true"></i> Export VCF</button></div>
                 </div></div>
                 <div class="table-responsive"><table class="table table-hover mb-0">
                     <thead><tr><th>Name</th><th>Phone</th><th>Invitation status</th><th>Last updated</th><th>Actions</th></tr></thead>
@@ -101,7 +102,7 @@
 </div>
 <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastContainer" style="z-index: 1100;"></div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script type="module" src="../assets/js/whatsapp.js?v=4"></script>
+<script type="module" src="../assets/js/whatsapp.js?v=5"></script>
 <script type="module" src="../assets/js/app.js?v=6"></script>
 </body>
 </html>
